@@ -1,0 +1,34 @@
+name: live
+# Every few minutes: reads the official pages that give web pages no permission (FAA airport status, Microsoft 365,
+# Azure, AWS Health, Apple, NOAA tsunami bulletins) and, every 15 minutes, the whole world's aircraft (OpenSky), and
+# saves them on the `live` branch (one commit, replaced each time), which the site reads when its relay has no route.
+# No secrets; a run takes a few seconds.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: live
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/live
+          sparse-checkout-cone-mode: false
+      - name: Read the sources
+        run: |
+          mkdir -p prev
+          if git fetch -q --depth=1 origin live 2>/dev/null; then git archive FETCH_HEAD | tar -x -C prev; fi
+          node .github/live/fetch.mjs out prev
+      - name: Save
+        run: |
+          cd out
+          git init -q -b live && git add -A
+          git -c user.name=dt -c user.email=dt@noreply.invalid commit -qm "live $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" live
