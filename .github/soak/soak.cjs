@@ -275,6 +275,39 @@ async function boardCheck() {
 // active, never "Not answering" (until t-v156 the NWS loader threw on every load, and GDACS answers browsers with a bot check).
 // only=ages (desktop): every Filters row's age line on the live site after 3 minutes, plus the plane tracker's own state
 // (live circles, last answer per feed, a relay pause), so each layer's real freshness is read off the live site.
+// The site's own fetcher (the live branch on raw.githubusercontent.com): the page reads its status.json and opensky.json
+// while the relay lacks those routes. Prints each read, the board's air and online tile, what the systems panel and AIR
+// say about where the data comes from, and fails when status.json was never read.
+async function fetcherCheck() {
+  let b = null; const pt = await passThrough();
+  try {
+    b = await pw.chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+    const c = await b.newContext({ viewport: { width: 1466, height: 800 }, serviceWorkers: "block" });
+    await c.addInitScript(() => { try { localStorage.setItem("t.seenIntro", "1"); } catch {} });
+    const w = await c.newPage(), net = [], errs = [];
+    w.on("pageerror", (e) => errs.push(e.message.slice(0, 160)));
+    w.on("response", (r) => { if (/atlas-notes\/live\//.test(r.url())) net.push(`${r.url().split("/").pop().split("?")[0]} ${r.status()}`); });
+    w.on("requestfailed", (r) => { if (/atlas-notes\/live\//.test(r.url())) net.push(`${r.url().split("/").pop().split("?")[0]} refused: ${r.failure()?.errorText}`); });
+    const said = (src) => w.evaluate((src) => { const rx = new RegExp(src, "i"), out = new Set();
+      for (const e of document.querySelectorAll("body *")) { if (e.children.length > 3) continue; const t = (e.textContent || "").replace(/\s+/g, " ").trim(); if (t && t.length < 400 && rx.test(t)) out.add(t.slice(0, 200)); }
+      return [...out].slice(0, 10); }, src);
+    await w.goto(pt.url, { timeout: 90000 });
+    await w.waitForFunction(() => !document.getElementById("boot") && window.viewer, null, { timeout: 180000 });
+    await w.waitForTimeout(60000);
+    log(`fetcher reads: ${net.join(", ") || "none"}`);
+    log(`board air and online tile: ${JSON.stringify(await w.evaluate(() => [...document.querySelectorAll(".hud-ops .board .tile.sys")].map((t) => t.textContent.replace(/\s+/g, " ").trim().slice(0, 160))))}`);
+    await w.evaluate(() => document.querySelector('[data-act="systems"]')?.click()); await w.waitForTimeout(3000);
+    log(`systems panel: ${JSON.stringify(await said("site fetcher|relay|read .* ago|FAA"))}`);
+    await w.keyboard.press("Escape").catch(() => {});
+    await w.evaluate(() => document.querySelector('[data-group="air"]')?.click()); await w.waitForTimeout(30000);
+    log(`AIR: ${JSON.stringify(await said("fetcher|far planes|whole world|25 minutes"))}`);
+    log(`fetcher reads after AIR: ${net.join(", ")}`);
+    if (!net.some((x) => /^status\.json 200/.test(x))) fail("the page never read the fetcher's status.json");
+    if (!net.some((x) => /^opensky\.json 200/.test(x))) fail("AIR never read the fetcher's world planes (opensky.json)");
+    if (errs.length) fail(`page errors: ${errs.slice(0, 2).join(" | ")}`);
+  } catch (e) { fail(`fetcher check: ${e.message.split("\n")[0]}`); }
+  finally { await b?.close().catch(() => {}); pt.close(); }
+}
 async function agesCheck() {
   let b = null; const pt = await passThrough();
   try {
@@ -384,7 +417,7 @@ async function watchCheck() {
   // the extra checks first, each in its own browser, so a stuck soak can never skip them
   const ONLY = (process.env.ONLY || "").split(",").map((x) => x.trim()).filter((x) => x && !x.startsWith("block="));
   const HZ = ONLY.includes("hazards"); // only=hazards: the boot and the EARTH > Hazards hold, then stop
-  if (ONLY.length && !HZ) { const C = { watch: watchCheck, tap: liveTapCheck, poles: polesCheck, ships: shipsCheck, news: newsCheck, weather: weatherCheck, board: boardCheck, ages: agesCheck };
+  if (ONLY.length && !HZ) { const C = { watch: watchCheck, tap: liveTapCheck, poles: polesCheck, ships: shipsCheck, news: newsCheck, weather: weatherCheck, board: boardCheck, ages: agesCheck, fetcher: fetcherCheck };
     if (DESK) for (const k of ONLY) C[k] ? await C[k]() : fail(`no check named ${k}`);
     else { if (ONLY.includes("poles")) await polesCheck(); if (ONLY.includes("board")) await boardCheck(); } // a phone engine (the iPhone engine, or chromium as an iPhone) with the polar layers
     finish(); return; }
