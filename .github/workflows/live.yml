@@ -1,34 +1,55 @@
 name: live
-# Every few minutes: reads the official pages that give web pages no permission (FAA airport status, Microsoft 365,
+# Every 5 minutes: reads the official pages that give web pages no permission (FAA airport status, Microsoft 365,
 # Azure, AWS Health, Apple, NOAA tsunami bulletins) and, every 15 minutes, the whole world's aircraft (OpenSky), and
 # saves them on the `live` branch (one commit, replaced each time), which the site reads when its relay has no route.
-# No secrets; a run takes a few seconds.
+# No secrets.
+# GitHub has started none of this account's scheduled runs since 2026-12-04, so each run starts the next one itself
+# (a run's own token may start a workflow_dispatch run): read, save, wait out the rest of the 5 minutes, start the next.
+# One run at a time: a start while one runs waits its turn, and a newer waiting start replaces an older one, so two
+# chains fold into one. A data publish to main restarts the chain if it ever stops; the schedule stays as a backstop.
 on:
   schedule:
-    - cron: "2-59/5 * * * *" # off the top of the hour, when GitHub drops the most scheduled runs
+    - cron: "2-59/5 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [data/brief.json]
 concurrency:
   group: live
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 12
     steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github/live
           sparse-checkout-cone-mode: false
       - name: Read the sources
+        timeout-minutes: 4
+        continue-on-error: true
         run: |
           mkdir -p prev
           if git fetch -q --depth=1 origin live 2>/dev/null; then git archive FETCH_HEAD | tar -x -C prev; fi
           node .github/live/fetch.mjs out prev
       - name: Save
+        timeout-minutes: 2
+        continue-on-error: true
         run: |
           cd out
           git init -q -b live && git add -A
           git -c user.name=dt -c user.email=dt@noreply.invalid commit -qm "live $(date -u +%FT%TZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" live
+      - name: Start the next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          left=$(( 295 - $(date +%s) + T0 )); if [ "$left" -gt 0 ]; then sleep "$left"; fi
+          for i in 1 2 3 4 5; do gh workflow run live.yml --ref main -R "${{ github.repository }}" && exit 0; sleep $(( i * 15 )); done
+          exit 1
