@@ -1,0 +1,18 @@
+{
+ "at": "2026-12-19T14:12:03.075Z",
+ "sources": {
+  "faa": 200,
+  "m365": 200,
+  "m365admin": 200,
+  "azure": 200,
+  "azurefeed": 200,
+  "awshealth": 200,
+  "apple": 200,
+  "tsunamiPAAQ": 200,
+  "tsunamiPHEB": 200
+ },
+ "worldAt": "2026-12-19T14:06:57.237Z",
+ "worldN": 10393,
+ "worldError": null,
+ "worldTriedAt": "2026-12-19T14:06:57.237Z"
+}
