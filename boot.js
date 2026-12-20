@@ -5,6 +5,8 @@
 //  - Two failed visits in a row: the saved copy of the app on this phone (service worker and its files) is thrown away
 //    and the page reloads once from the network. Saved maps, offline data and settings are kept.
 //  - The loading screen offers the plain view after 15 s, and a full reset of the saved app after 30 s.
+//  - A start-up file that would not download (__bootLoadFailed, called by the starter in index.html) reloads the page,
+//    twice at most, and never counts as a failed visit or puts settings aside.
 (function () {
   var now = Date.now(), last = null, fails = 0;
   try { last = JSON.parse(localStorage.getItem("t.boot") || "null"); } catch (e) {}
@@ -58,8 +60,33 @@
     if (err) { var d = document.createElement("div"); d.className = "dim"; d.textContent = "What stopped it: " + err; n.appendChild(d); }
     document.body.appendChild(n);
   }
+  // A file the start needs did not download, even after the starter's three retries (index.html). Nothing on this device
+  // is wrong, so nothing is put aside and the next visit is not counted as a failed one: the loading screen says so and
+  // the page loads again by itself, at most twice per tab, then waits for a tap. (2026-12-19: GitHub Pages answered 503
+  // for Cesium.js; the app started without it, stopped on its first line, and the heal above put every setting aside.)
+  window.__bootLoadFailed = function (file) {
+    if (window.__bootLoadFail) return;
+    window.__bootLoadFail = file || "?";
+    try { localStorage.setItem("t.boot", JSON.stringify({ state: "ok", at: Date.now(), fails: 0 })); } catch (e) {}
+    var n = 9; try { n = +sessionStorage.getItem("t.loadTry") || 0; sessionStorage.setItem("t.loadTry", String(n + 1)); if (sessionStorage.getItem("t.loadTry") !== String(n + 1)) n = 9; } catch (e) {}
+    var bx = document.getElementById("boot"), tx = document.getElementById("bootTxt");
+    if (n < 2) {
+      if (tx) tx.textContent = "Part of the app didn't download. Trying again in 5 s.";
+      setTimeout(function () { location.reload(); }, 5000);
+      return;
+    }
+    if (bx) bx.className = "slow";
+    if (tx) tx.textContent = "Part of the app didn't download.";
+    var m = document.createElement("div"); m.className = "safe-note boot-load"; m.setAttribute("role", "alert"); m.style.zIndex = "9999";
+    m.appendChild(document.createTextNode("Part of the app didn't download, after several tries. The site's server or this connection is having trouble right now. Nothing on this device was changed. "));
+    var tb = document.createElement("button"); tb.type = "button"; tb.textContent = "Try again";
+    tb.onclick = function () { tb.disabled = true; location.reload(); };
+    m.appendChild(tb);
+    var hl2 = document.createElement("a"); hl2.href = "help.html"; hl2.textContent = "Help"; hl2.style.marginLeft = "12px"; m.appendChild(hl2);
+    document.body.appendChild(m);
+  };
   var dead = 0, poll = setInterval(function () {
-    if (window.__started) { clearInterval(poll); return; }
+    if (window.__started) { clearInterval(poll); try { sessionStorage.removeItem("t.loadTry"); } catch (e) {} return; }
     if (!window.__appRan || window.__bootWait) { dead = 0; return; }
     if (++dead < 2) return; // seen twice, 1.5 s apart
     clearInterval(poll);
@@ -69,7 +96,7 @@
   }, 1500);
   var b = document.getElementById("boot"), t = document.getElementById("bootTxt");
   if (!b) return;
-  setTimeout(function () { if (!b.isConnected) return; b.className = "slow"; t.textContent = "Still loading. The connection or this device is slow right now."; }, 15000);
+  setTimeout(function () { if (!b.isConnected || window.__bootLoadFail) return; b.className = "slow"; t.textContent = "Still loading. The connection or this device is slow right now."; }, 15000);
   setTimeout(function () { if (!b.isConnected) return; var r = document.getElementById("bootReset"); if (r) r.hidden = false; }, 30000);
   var plain = function () { try { localStorage.setItem("t.boot", JSON.stringify({ state: "starting", at: Date.now(), fails: 1 })); } catch (e) {} };
   document.getElementById("bootSafe").onclick = function () { plain(); location.reload(); };

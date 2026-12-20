@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="phone/phone.css" />
 <link rel="stylesheet" href="ocean/ocean.css" />
 <link rel="stylesheet" href="phone/landscape.css" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval' 'sha256-JBICjTTeS3ZXd993e2FoK/W6Ugl2k5jw+saHL37jCdY='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src * data: blob:; connect-src * blob: data:; frame-src https://www.youtube-nocookie.com https://webcams.windy.com; media-src * data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval' 'sha256-j5aGvVOXs+I/qBVrdOjdeos+RkRPPXelMtUEM8SnMg8='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src * data: blob:; connect-src * blob: data:; frame-src https://www.youtube-nocookie.com https://webcams.windy.com; media-src * data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'" />
 <link rel="preload" href="config.js" as="script" />
 <link rel="preload" href="cesium/Cesium.js" as="script" fetchpriority="low" />
 <link rel="preload" href="vendor/satellite.min.js" as="script" fetchpriority="low" />
@@ -170,6 +170,6 @@
 <div id="detailBody"></div>
 </aside>
 <footer class="ticker"><button id="castBtn" class="cast" title="Read the bulletin aloud (works offline). Right-click for the transcript.">◉ Broadcast</button><div class="tk-clip"><div id="ticker"></div></div></footer>
-<script>(function(){var l=["config.js","cesium/Cesium.js","vendor/satellite.min.js"],s=0;function a(i){var e=document.createElement("script");if(i<l.length){e.src=l[i];e.async=false;e.onload=e.onerror=function(){a(i+1)}}else{e.type="module";e.src="app.js"}document.body.appendChild(e)}function g(){if(!s){s=1;a(0)}}if(document.visibilityState==="hidden")g();else{requestAnimationFrame(function(){setTimeout(g,0)});setTimeout(g,1500)}})();</script>
+<script>(function(){var l=["config.js","cesium/Cesium.js","vendor/satellite.min.js","app.js"],w=[700,2500,6000],s=0;function a(i,n){if(i>=l.length)return;var e=document.createElement("script");if(i==l.length-1)e.type="module";else e.async=false;e.src=l[i]+(n?"?try="+n:"");e.onload=function(){a(i+1,0)};e.onerror=function(){e.remove();if(n<w.length)setTimeout(function(){a(i,n+1)},w[n]);else if(window.__bootLoadFailed)window.__bootLoadFailed(l[i]);else a(i+1,0)};document.body.appendChild(e)}function g(){if(!s){s=1;a(0,0)}}if(document.visibilityState==="hidden")g();else{requestAnimationFrame(function(){setTimeout(g,0)});setTimeout(g,1500)}})();</script>
 </body>
 </html>
