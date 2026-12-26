@@ -1,0 +1,35 @@
+{
+ "at": "2026-12-26T17:45:57.819Z",
+ "sources": {
+  "faa": 200,
+  "m365": 200,
+  "m365admin": 200,
+  "azure": 200,
+  "azurefeed": 200,
+  "awshealth": 200,
+  "apple": 200,
+  "tsunamiPAAQ": 200,
+  "tsunamiPHEB": 200
+ },
+ "wire": {
+  "bbc": 24,
+  "aljazeera": 25,
+  "cbc": 7,
+  "skynews": 4,
+  "un": 3,
+  "who": 0,
+  "tribune-pk": 40,
+  "africanews": 25,
+  "rfi": 15,
+  "lemonde": 20,
+  "irrawaddy": 4,
+  "myanmar-now": 1,
+  "ethiopia-observer": 3,
+  "premium-times": 15,
+  "haitilibre": 11
+ },
+ "worldAt": "2026-12-26T17:45:57.819Z",
+ "worldN": 11901,
+ "worldError": null,
+ "worldTriedAt": "2026-12-26T17:45:57.819Z"
+}
